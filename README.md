@@ -112,6 +112,23 @@ app:
 - 踢下线：POST /api/admin/users/:id/kick
 - 用户列表：GET /api/admin/users?status=&q=
 
+## 无人值守访问（管理员随时接入）
+
+RustDesk 官方能力，与 TeamViewer / AnyDesk 的「无人值守」同形态：被控端安装时设定永久密码，
+之后管理员可随时接入，无需对方点击接受。
+
+设定方式（二选一）：
+
+1. 安装包 `install.ps1` 里的 `$UNATTENDED` 常量填上密码，分发前改一次即可
+2. 已装机器运行：`node set-unattended.mjs <密码>`，重启客户端生效
+
+关闭：把密码改回空字符串。当前测试机已设 11 位密码并验证持久化。
+
+## 隧道说明
+
+当前 `frp-any.com:19549` 未激活（frp 节点返回 501），需要在 SakuraFrp 客户端里对 `QuChenUI` 隧道点一次「启动」。
+隧道激活后，外网即可访问 `http://frp-any.com:19549/_admin/`。
+
 ## 已知限制
 
 单条 TCP 隧道只能暴露一个端口，因此**中继（21117）无法对外**：
