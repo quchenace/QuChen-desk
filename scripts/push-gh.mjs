@@ -15,6 +15,7 @@ const MSG = process.env.GH_MSG || 'feat: QuChen-desk'
 
 const FILES = [
   'README.md',
+  'CLEANUP-LOG.md',
   'mux.mjs',
   'start-all.ps1',
   'stop-all.ps1',
@@ -55,4 +56,5 @@ for (const path of FILES) {
   ok++
 }
 console.log(`\ndone ${ok} ok / ${fail} fail -> https://github.com/${OWNER}/${REPO}`)
+
 
