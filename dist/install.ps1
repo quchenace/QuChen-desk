@@ -24,6 +24,10 @@ rendezvous_server = '$RENDEZVOUS'
 custom-rendezvous-server = '$RENDEZVOUS'
 key = '$PUBKEY'
 api-server = '$API_SERVER'
+enable-custom-fps = 'Y'
+custom-fps = '144'
+enable-custom-image-quality = 'Y'
+image-quality = 'best'
 "@
 Set-Content -Path (Join-Path $cfgDir 'RustDesk2.toml') -Value $toml -Encoding UTF8
 Write-Host "  配置已写入 $cfgDir\RustDesk2.toml"
