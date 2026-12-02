@@ -1,9 +1,1 @@
-{
-  "version": "0.1.1",
-  "force": false,
-  "minVersion": "0.1.0",
-  "file": "QuChen-desk-0.1.1.zip",
-  "notes": "默认开启 2K/144fps 高画质 + 硬件编解码",
-  "publishedAt": "2026-12-02T22:50:00+08:00",
-  "sha256": ""
-}
+{ "version": "0.1.1", "force": false, "minVersion": "0.1.0", "file": "QuChen-desk-0.1.1.zip", "notes": "默认开启 2K/144fps 高画质 + 硬件编解码", "publishedAt": "2026-12-02T22:50:00+08:00", "sha256": "" }
