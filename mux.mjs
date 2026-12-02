@@ -40,10 +40,12 @@ const startedAt = Date.now()
 /* ------------------------------ HTTP ------------------------------ */
 
 function pickUpstream(pathname) {
-  // 账号服务独占的几个端点
+  // 账号服务独占：登录注册与「用户审批」
   if (/^\/api\/auth\//.test(pathname)) return { target: ACCOUNT, tag: 'account' }
+  if (/^\/api\/admin\/users/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
+  if (/^\/api\/admin\/(me|login|logout)/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
   if (/^\/api\/health$/.test(pathname) || /^\/api\/me$/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
-  // 其余 /api/*（含 /api/admin/*、客户端用的 /api/login /api/heartbeat /api/sysinfo 等）都归 rustdesk-api
+  // 其余 /api/*（设备/分组/审计 + 客户端接口）归 rustdesk-api
   if (/^\/api\//.test(pathname)) return { target: ADMIN, tag: 'admin' }
   if (/^\/_admin(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'admin' }
   if (/^\/update(\/|$)/.test(pathname)) return { target: null, tag: 'update' }
