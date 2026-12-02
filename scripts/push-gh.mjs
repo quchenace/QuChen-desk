@@ -21,6 +21,7 @@ const FILES = [
   'dist/install.ps1',
   'dist/update-check.ps1',
   'dist/run-hidden.vbs',
+  'dist/set-unattended.mjs',
   'update/version.json',
   'scripts/check-db.mjs',
   'scripts/patch-config.mjs',
