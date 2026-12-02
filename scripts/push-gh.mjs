@@ -1,10 +1,10 @@
-/** 用 GitHub Contents API 推送 QuChen-desk 仓库（github.com:443 不通时使用）。 */
+﻿/** 鐢?GitHub Contents API 鎺ㄩ€?QuChen-desk 浠撳簱锛坓ithub.com:443 涓嶉€氭椂浣跨敤锛夈€?*/
 import { readFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const TOKEN = process.env.GHT
-if (!TOKEN) { console.error('缺少 GHT'); process.exit(1) }
+if (!TOKEN) { console.error('缂哄皯 GHT'); process.exit(1) }
 const OWNER = 'quchenace'
 const REPO = process.env.GH_REPO || 'QuChen-desk'
 const BRANCH = 'main'
@@ -27,6 +27,7 @@ const FILES = [
   'scripts/patch-config.mjs',
   'scripts/cleanup-test-users.mjs',
   'tests/selftest.mjs',
+  'tests/project-health.mjs',
   'tests/auth-flow.mjs',
   'tests/approval-flow.mjs',
   'scripts/push-gh.mjs',
@@ -54,3 +55,4 @@ for (const path of FILES) {
   ok++
 }
 console.log(`\ndone ${ok} ok / ${fail} fail -> https://github.com/${OWNER}/${REPO}`)
+
