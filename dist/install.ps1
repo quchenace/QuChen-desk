@@ -10,6 +10,9 @@ $RENDEZVOUS = 'frp-any.com:19549'
 $API_SERVER = 'http://frp-any.com:19549'
 $PUBKEY     = 'DiTt+kxjc16UM7q+zTmnSfBCnsQLLCX5bX4Lo++36vM='
 $APP        = 'QuChen-desk'
+# 无人值守访问密码：留空 = 关闭（每次连接需被控端点击接受）
+# 填了 = 管理员可随时接入，无需对方确认（RustDesk 官方无人值守功能）
+$UNATTENDED = ''
 
 Write-Host "=== $APP 安装 ===" -ForegroundColor Cyan
 
@@ -31,6 +34,17 @@ image-quality = 'best'
 "@
 Set-Content -Path (Join-Path $cfgDir 'RustDesk2.toml') -Value $toml -Encoding UTF8
 Write-Host "  配置已写入 $cfgDir\RustDesk2.toml"
+
+# 1b. 无人值守访问（可选）
+$mainToml = Join-Path $cfgDir 'RustDesk.toml'
+if ($UNATTENDED -and (Test-Path $mainToml)) {
+  $mt = Get-Content $mainToml -Raw
+  $mt = $mt -replace "password\s*=\s*''", "password = '$UNATTENDED'"
+  [System.IO.File]::WriteAllText($mainToml, $mt, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host "  已设置无人值守访问密码"
+} elseif ($UNATTENDED) {
+  Write-Host "  无人值守：首次启动客户端后再运行一次本脚本才会生效" -ForegroundColor Yellow
+}
 
 # 2. 桌面与开始菜单快捷方式
 $exe = Join-Path $here 'QuChen-desk.exe'
