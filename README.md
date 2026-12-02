@@ -1,0 +1,110 @@
+# QuChen-desk
+
+自建远程桌面：**单隧道复用网关 + 邮箱账号 + 管理后台 + 强制更新**。
+
+底层用 RustDesk 内核（性能与画质最优），管理面用 rustdesk-api，账号用出邮件验证码的 QuChen-Account，
+三者通过一个自制网关塞进**一条 TCP 隧道**里。
+
+## 架构
+
+```
+SakuraFrp 单条 TCP 隧道
+        │  frp-any.com:19549
+        ▼
+   127.0.0.1:9991  ← mux.mjs（首字节判别）
+        ├── HTTP  /api/auth, /api/health, /api/me  → QuChen-Account  :8788
+        ├── HTTP  /api/*, /_admin                  → rustdesk-api    :21114
+        ├── HTTP  /update/*                        → 内置更新服务
+        ├── HTTP  其它                             → QuChen-Web      :9990
+        └── TCP   二进制（protobuf）                → hbbs（ID 服务器） :21116
+```
+
+判别只需**第一个字节**：HTTP 请求行以大写字母开头（0x41–0x5A），RustDesk 的 protobuf 首字节是字段标签（0x08/0x0A/0x12），互不重叠。
+
+## 服务端口
+
+| 端口 | 服务 | 说明 |
+| --- | --- | --- |
+| 9991 | **统一入口** | 唯一对外端口，隧道指这里 |
+| 9990 | QuChen-Web | 站点 |
+| 8788 | QuChen-Account | 邮箱注册/登录/验证码（真实 SMTP） |
+| 21114 | rustdesk-api | 管理后台 `/_admin` |
+| 21116 | hbbs | RustDesk ID 服务器 |
+| 21117 | hbbr | 中继（局域网用；外网走 P2P） |
+
+## 启动
+
+```powershell
+.\start-all.ps1     # 静默拉起全部服务，不弹黑窗
+.\stop-all.ps1      # 全部停止
+```
+
+## 客户端分发
+
+`dist\` 打包成 `QuChen-desk-0.1.0.zip`，用户解压后运行 `install.ps1`：
+
+- 写入服务器配置（rendezvous / key / api-server）
+- 建桌面与开始菜单快捷方式
+- 设置开机自启
+- 设置静默更新自检
+
+## 强制更新
+
+- 服务端：`/update/check` 返回 `{ version, force, minVersion, file, notes }`
+- 客户端：`update-check.ps1` 开机静默检查；`force=true` 或当前版本低于 `minVersion` 时**拦截使用**，只弹「立即更新」
+- 换包：把新 zip 放到 `update/packages/`，改 `update/version.json` 即可
+
+发布新版：
+
+```json
+{
+  "version": "0.2.0",
+  "force": true,
+  "minVersion": "0.2.0",
+  "file": "QuChen-desk-0.2.0.zip",
+  "notes": "本次说明"
+}
+```
+
+## 邮箱注册
+
+`/api/auth/send-code` → SMTP 发验证码 → `/api/auth/register`（可设自定义密码）。
+QQ 邮箱 SMTP 已配好（`smtp.qq.com:465`，SSL）。实测发送成功。
+
+注册审核策略在 `api\release\conf\config.yaml`：
+
+```yaml
+app:
+  register: true
+  register-status: 2   # 2 = 注册后禁用，管理员在后台点启用
+```
+
+## 管理后台
+
+`http://frp-any.com:19549/_admin/`
+账号 `admin`，初始密码 `C5V6e7Jw`（首次启动生成，请立即修改）。
+
+## 已知限制
+
+单条 TCP 隧道只能暴露一个端口，因此**中继（21117）无法对外**：
+
+- 局域网内正常（中继可用）
+- 外网依赖 P2P 打洞（RustDesk 绝大多数家用网络可打通）
+- 若遇到双方都是对称 NAT，需要再开一条隧道映射 21117
+
+## 文件
+
+```
+mux.mjs              统一入口网关
+start-all.ps1        静默启动全部服务
+stop-all.ps1         停止全部
+dist\                客户端分发包内容
+update\              更新服务（version.json + packages\）
+server\x86_64\       hbbs / hbbr
+api\release\         rustdesk-api + SQLite
+logs\                运行日志
+```
+
+## License
+
+MIT
