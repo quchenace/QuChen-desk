@@ -84,6 +84,34 @@ app:
 `http://frp-any.com:19549/_admin/`
 账号 `admin`，初始密码 `C5V6e7Jw`（首次启动生成，请立即修改）。
 
+
+## 交付状态（2026-12-02 22:40 实测）
+
+| 项目 | 结果 |
+| --- | --- |
+| 单隧道复用网关 | 通过（HTTP 24 次 / 二进制 2 次，零误判） |
+| 站点首页 | 200，110KB |
+| 账号服务（真实 SMTP） | 通过，验证码实发成功 |
+| 邮箱注册→待审→批准→登录 | 全链路通过 |
+| 管理后台 | 200，标题已换 QuChen 控制台 |
+| 更新服务 | 通过，v0.1.1 已发布 |
+| 二进制通道→hbbs | 通过 |
+| 设备库 | 1 台已注册 |
+| 开机弹窗 | 已改为静默（wscript + run-hidden.vbs） |
+| 管理密码 | owner 已重置为指定密码 |
+
+### 默认账号
+
+- 管理后台 / _admin/：admin / C5V6e7Jw（rustdesk-api 首次生成，建议改）
+- 账号服务 owner：quchenace@qq.com / Quchennb1（可审批用户、重置密码、踢下线）
+
+### 管理能力
+
+- 审批：POST /api/admin/users/:id/approve|reject|ban|unban
+- 重置密码：POST /api/admin/users/:id/reset-password
+- 踢下线：POST /api/admin/users/:id/kick
+- 用户列表：GET /api/admin/users?status=&q=
+
 ## 已知限制
 
 单条 TCP 隧道只能暴露一个端口，因此**中继（21117）无法对外**：
