@@ -22,6 +22,8 @@ const FILES = [
   'dist/install.ps1',
   'dist/update-check.ps1',
   'dist/run-hidden.vbs',
+  'watchdog.ps1',
+  'dist/launcher.vbs',
   'dist/set-unattended.mjs',
   'update/version.json',
   'scripts/check-db.mjs',
@@ -56,5 +58,6 @@ for (const path of FILES) {
   ok++
 }
 console.log(`\ndone ${ok} ok / ${fail} fail -> https://github.com/${OWNER}/${REPO}`)
+
 
 
