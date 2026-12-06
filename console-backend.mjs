@@ -157,3 +157,48 @@ export async function userAction(id, action, extra = {}) {
 export async function peerList() {
   return adminCall('/api/admin/peer/list?page=1&page_size=200')
 }
+
+/* ------------------------------ 审计 ------------------------------ */
+
+const API_DB = 'D:/QUCHENALL/QuChenDev/RustDesk-自建/api/release/data/rustdeskapi.db'
+const ACCOUNT_DB = 'D:/QUCHENALL/QuChenDev/QuChen-Account/data/accounts.db'
+
+function openDb(file) {
+  const { DatabaseSync } = process.getBuiltinModule('node:sqlite')
+  return new DatabaseSync(file, { readOnly: true })
+}
+
+/** 设备连接审计（谁在什么时候连了哪台机器）。 */
+export function connectionAudit(limit = 50) {
+  let db
+  try {
+    db = openDb(API_DB)
+    const cols = db.prepare('PRAGMA table_info(audit_conns)').all().map((c) => c.name)
+    const pick = ['id', 'peer_id', 'from_peer', 'action', 'ip', 'created_at', 'user_id'].filter((c) => cols.includes(c))
+    const rows = db.prepare(`SELECT ${pick.join(',')} FROM audit_conns ORDER BY rowid DESC LIMIT ${Number(limit) || 50}`).all()
+    return { ok: true, rows, columns: pick }
+  } catch (e) {
+    return { ok: false, message: String(e.message ?? e).slice(0, 120), rows: [] }
+  } finally { try { db?.close() } catch { /* ignore */ } }
+}
+
+/** 登录审计（账号服务的 login_logs 或 users.last_login_at）。 */
+export function loginAudit(limit = 50) {
+  let db
+  try {
+    db = openDb(ACCOUNT_DB)
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map((t) => t.name)
+    if (tables.includes('login_logs')) {
+      const rows = db.prepare(`SELECT * FROM login_logs ORDER BY rowid DESC LIMIT ${Number(limit) || 50}`).all()
+      return { ok: true, source: 'login_logs', rows }
+    }
+    const rows = db.prepare('SELECT email, role, status, last_login_at, created_at FROM users ORDER BY last_login_at DESC LIMIT 50').all()
+    return { ok: true, source: 'users', rows }
+  } catch (e) {
+    return { ok: false, message: String(e.message ?? e).slice(0, 120), rows: [] }
+  } finally { try { db?.close() } catch { /* ignore */ } }
+}
+
+export function auditSummary() {
+  return { connections: connectionAudit(50), logins: loginAudit(50) }
+}
