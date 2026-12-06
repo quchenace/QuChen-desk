@@ -19,7 +19,7 @@
  */
 import { createServer } from 'node:http'
 import { createServer as createNetServer, connect as netConnect } from 'node:net'
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const LISTEN_PORT = Number(process.env.QC_PORT || 9991)
@@ -45,6 +45,8 @@ function pickUpstream(pathname) {
   if (/^\/api\/admin\/users/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
   if (/^\/api\/admin\/(me|login|logout)/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
   if (/^\/api\/health$/.test(pathname) || /^\/api\/me$/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
+  // 自家控制台
+  if (/^\/console(\/|$)/.test(pathname)) return { target: null, tag: 'console' }
   // 其余 /api/*（设备/分组/审计 + 客户端接口）归 rustdesk-api
   if (/^\/api\//.test(pathname)) return { target: ADMIN, tag: 'admin' }
   if (/^\/_admin(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'admin' }
@@ -114,6 +116,81 @@ function serveUpdate(res, pathname) {
   res.end('updater: /update/check  /update/download/<name>  /update/status')
 }
 
+/* ---------------------------- 自家控制台 ---------------------------- */
+
+const CONSOLE_DIR = join(ROOT, 'console')
+let consoleMod = null
+
+async function consoleApi(req, res, pathname) {
+  const json = (status, body) => {
+    res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(JSON.stringify(body))
+  }
+  try {
+    consoleMod ??= await import('./console-backend.mjs')
+    const parts = pathname.replace(/^\/console\/api\/?/, '').split('/').filter(Boolean)
+
+    if (parts[0] === 'summary') return json(200, await consoleMod.summary())
+    if (parts[0] === 'update') return json(200, readVersion())
+
+    if (parts[0] === 'user' && parts[1] && parts[2] && req.method === 'POST') {
+      const body = await readJsonBody(req)
+      const r = await consoleMod.userAction(decodeURIComponent(parts[1]), parts[2], body)
+      return json(r.status, r.json ?? { message: r.text.slice(0, 200) })
+    }
+
+    if (parts[0] === 'publish' && req.method === 'POST') {
+      const body = await readJsonBody(req)
+      if (!body.version || !body.file) return json(400, { message: 'version 和 file 必填' })
+      const next = {
+        version: String(body.version),
+        force: !!body.force,
+        minVersion: String(body.minVersion || body.version),
+        file: String(body.file),
+        notes: String(body.notes || ''),
+        publishedAt: new Date().toISOString(),
+        sha256: '',
+      }
+      if (!existsSync(join(PKG_DIR, next.file))) return json(400, { message: `安装包不存在：${next.file}` })
+      writeFileSync(VERSION_FILE, JSON.stringify(next, null, 2), 'utf8')
+      return json(200, next)
+    }
+
+    return json(404, { message: `未知控制台接口 /${parts.join('/')}` })
+  } catch (error) {
+    return json(502, { message: String(error?.message || error).slice(0, 200) })
+  }
+}
+
+function readJsonBody(req, limit = 1024 * 1024) {
+  return new Promise((resolve) => {
+    let size = 0
+    const chunks = []
+    req.on('data', (c) => {
+      size += c.length
+      if (size <= limit) chunks.push(c)
+    })
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8')
+      try { resolve(text ? JSON.parse(text) : {}) } catch { resolve({}) }
+    })
+    req.on('error', () => resolve({}))
+  })
+}
+
+function serveConsole(res, pathname) {
+  if (/^\/console\/api(\/|$)/.test(pathname)) return false
+  const file = join(CONSOLE_DIR, 'index.html')
+  if (!existsSync(file)) {
+    res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
+    res.end('console not installed')
+    return true
+  }
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+  createReadStream(file).pipe(res)
+  return true
+}
+
 const httpServer = createServer((req, res) => {
   stats.http++
   const pathname = new URL(req.url ?? '/', 'http://local').pathname
@@ -123,6 +200,10 @@ const httpServer = createServer((req, res) => {
   if (pick.tag === 'stats') {
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' })
     return res.end(JSON.stringify({ ...stats, uptimeSec: Math.round((Date.now() - startedAt) / 1000) }))
+  }
+  if (pick.tag === 'console') {
+    if (/^\/console\/api(\/|$)/.test(pathname)) return void consoleApi(req, res, pathname)
+    return void serveConsole(res, pathname)
   }
   forward(req, res, pick.target, pick.tag)
 })
@@ -161,6 +242,9 @@ function firstByteIsHttp(byte) {
 }
 
 function bridge(socket, upstream) {
+  // 长连接（远控会话）不能挂 5 分钟空闲超时，否则画面静止几分钟就被踢断
+  socket.setTimeout(0)
+  upstream.setTimeout(0)
   upstream.on('data', (d) => socket.write(d))
   upstream.on('end', () => socket.end())
   upstream.on('error', () => socket.destroy())
@@ -202,7 +286,7 @@ const netServer = createNetServer((socket) => {
     socket.on('close', () => { try { up.destroy() } catch { /* ignore */ } })
   })
 
-  socket.setTimeout(300000, () => { try { socket.destroy() } catch { /* ignore */ } })
+  socket.setTimeout(60000, () => { try { socket.destroy() } catch { /* ignore */ } })
 })
 
 // 兜底：任何未捕获异常只记录，不让网关整个退出
