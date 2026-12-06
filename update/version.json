@@ -1,1 +1,1 @@
-{ "version": "0.1.2", "force": false, "minVersion": "0.1.0", "file": "QuChen-desk-0.1.2.zip", "notes": "新增无人值守访问配置；管理后台品牌化；邮箱审批闭环", "publishedAt": "2026-12-02T23:00:00+08:00", "sha256": "" }
+{ "version": "0.1.3", "force": false, "minVersion": "0.1.0", "file": "QuChen-desk-0.1.3.zip", "notes": "web remote support (websocket), launcher-based forced update, verified 2K/144 keys", "publishedAt": "2026-12-07T00:40:00+08:00", "sha256": "" }
