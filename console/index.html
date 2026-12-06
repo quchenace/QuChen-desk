@@ -121,6 +121,7 @@ pre{background:#070c14;border:1px solid var(--line);border-radius:10px;padding:1
       <button data-page="devices"><span class="ico">▤</span>设备</button>
       <button data-page="users"><span class="ico">◍</span>用户</button>
       <button data-page="webclient"><span class="ico">◎</span>网页远控</button>
+      <button data-page="audit"><span class="ico">☰</span>审计</button>
       <button data-page="update"><span class="ico">↑</span>版本更新</button>
       <button data-page="about"><span class="ico">ⓘ</span>关于</button>
     </nav>
@@ -241,6 +242,18 @@ Key        DiTt+kxjc16UM7q+zTmnSfBCnsQLLCX5bX4Lo++36vM=</pre>
       </div>
     </section>
 
+    <!-- 审计 -->
+    <section class="page" id="page-audit">
+      <div class="panel">
+        <div class="panel-head"><h2>登录审计</h2><span class="hint">账号服务记录</span></div>
+        <div id="auditLogin"><div class="empty">加载中…</div></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>连接审计</h2><span class="hint">设备远程连接记录</span></div>
+        <div id="auditConn"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
     <!-- 关于 -->
     <section class="page" id="page-about">
       <div class="panel">
@@ -294,6 +307,7 @@ const TITLES = {
   devices: ['设备', '所有已接入的远程设备'],
   users: ['用户', '注册审核与账号状态管理'],
   webclient: ['网页远控', '在浏览器里直接控制电脑'],
+  audit: ['审计', '登录与远程连接记录'],
   update: ['版本更新', '发布与强制更新策略'],
   about: ['关于', 'QuChen-desk 控制台'],
 }
@@ -311,6 +325,7 @@ $('#nav').addEventListener('click', (e) => {
   $('#title').textContent = TITLES[S.page][0]
   $('#desc').textContent = TITLES[S.page][1]
   if (S.page === 'update') loadUpdate()
+  if (S.page === 'audit') loadAudit()
   if (S.page === 'webclient') {
     const f = $('#wcFrame')
     if (f && f.src === 'about:blank') f.src = location.pathname.replace(/\/console.*$/, '') + '/webclient/'
@@ -415,6 +430,31 @@ async function loadUpdate() {
     const v = await API('/update')
     $('#updateBox').textContent = JSON.stringify(v, null, 2)
   } catch (e) { $('#updateBox').textContent = '读取失败：' + e.message }
+}
+
+async function loadAudit() {
+  try {
+    const a = await API('/audit')
+    const lg = a.logins ?? {}
+    const rows = lg.rows ?? []
+    $('#auditLogin').innerHTML = rows.length
+      ? '<table><tr><th>邮箱</th><th>角色</th><th>状态</th><th>最近登录</th></tr>' +
+        rows.map((r) => `<tr><td>${esc(r.email)}</td><td><span class="tag ${r.role === 'owner' ? 'info' : ''}">${esc(r.role)}</span></td>
+          <td><span class="tag ${r.status === 'active' ? 'ok' : r.status === 'pending' ? 'warn' : 'bad'}">${esc(r.status)}</span></td>
+          <td class="hint">${fmtTime(r.last_login_at)}</td></tr>`).join('') + '</table>'
+      : '<div class="empty">暂无记录' + (lg.message ? '：' + esc(lg.message) : '') + '</div>'
+
+    const cn = a.connections ?? {}
+    const crows = cn.rows ?? []
+    $('#auditConn').innerHTML = crows.length
+      ? '<table><tr><th>设备</th><th>来自</th><th>动作</th><th>IP</th><th>时间</th></tr>' +
+        crows.map((r) => `<tr><td class="mono">${esc(r.peer_id ?? '—')}</td><td class="mono">${esc(r.from_peer ?? '—')}</td>
+          <td>${esc(r.action ?? '—')}</td><td class="hint">${esc(r.ip ?? '—')}</td><td class="hint">${fmtTime(r.created_at)}</td></tr>`).join('') + '</table>'
+      : '<div class="empty">还没有远程连接记录（有人通过网页或客户端连接后会出现在这里）</div>'
+  } catch (e) {
+    $('#auditLogin').innerHTML = '<div class="empty">读取失败：' + esc(e.message) + '</div>'
+    $('#auditConn').innerHTML = ''
+  }
 }
 
 $('#btnPublish').onclick = async () => {
