@@ -47,6 +47,8 @@ function pickUpstream(pathname) {
   if (/^\/api\/health$/.test(pathname) || /^\/api\/me$/.test(pathname)) return { target: ACCOUNT, tag: 'account' }
   // 自家控制台
   if (/^\/console(\/|$)/.test(pathname)) return { target: null, tag: 'console' }
+  // 网页远控客户端（rustdesk-api 内置的 flutter web 构建）
+  if (/^\/webclient(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'webclient' }
   // 其余 /api/*（设备/分组/审计 + 客户端接口）归 rustdesk-api
   if (/^\/api\//.test(pathname)) return { target: ADMIN, tag: 'admin' }
   if (/^\/_admin(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'admin' }
