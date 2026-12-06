@@ -127,6 +127,33 @@ const httpServer = createServer((req, res) => {
   forward(req, res, pick.target, pick.tag)
 })
 
+/* ---------------------- WebSocket 升级（网页远控） ---------------------- */
+/**
+ * RustDesk 的网页客户端通过 WebSocket 连到 hbbs 的 21118 端口做信令。
+ * 单隧道下没有独立端口，所以在这里把 HTTP Upgrade 请求原样转发给 21118，
+ * 握手完成后两端裸字节互通。
+ */
+function rawUpgrade(req, socket, head) {
+  const target = { host: '127.0.0.1', port: Number(process.env.QC_HBBS_WS || 21118) }
+  const up = netConnect(target.port, target.host, () => {
+    const headerLines = Object.entries(req.headers)
+      .filter(([k, v]) => v !== undefined)
+      .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+    const raw = `${req.method} ${req.url} HTTP/1.1\r\n${headerLines.join('\r\n')}\r\n\r\n`
+    up.write(raw)
+    if (head && head.length) up.write(head)
+    bridge(socket, up)
+    stats.byRoute.ws = (stats.byRoute.ws ?? 0) + 1
+  })
+  up.on('error', () => { try { socket.destroy() } catch { /* ignore */ } })
+  socket.on('error', () => { try { up.destroy() } catch { /* ignore */ } })
+}
+
+httpServer.on('upgrade', (req, socket, head) => {
+  console.error('[mux] ws upgrade -> hbbs:21118', req.url)
+  rawUpgrade(req, socket, head)
+})
+
 /* --------------------------- byte sniffing --------------------------- */
 
 function firstByteIsHttp(byte) {
