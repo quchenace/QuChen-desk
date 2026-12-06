@@ -133,6 +133,7 @@ async function consoleApi(req, res, pathname) {
     const parts = pathname.replace(/^\/console\/api\/?/, '').split('/').filter(Boolean)
 
     if (parts[0] === 'summary') return json(200, await consoleMod.summary())
+    if (parts[0] === 'audit') return json(200, consoleMod.auditSummary())
     if (parts[0] === 'update') return json(200, readVersion())
 
     if (parts[0] === 'user' && parts[1] && parts[2] && req.method === 'POST') {
