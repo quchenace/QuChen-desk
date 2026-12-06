@@ -120,6 +120,7 @@ pre{background:#070c14;border:1px solid var(--line);border-radius:10px;padding:1
       <button data-page="overview" class="active"><span class="ico">◈</span>概览</button>
       <button data-page="devices"><span class="ico">▤</span>设备</button>
       <button data-page="users"><span class="ico">◍</span>用户</button>
+      <button data-page="webclient"><span class="ico">◎</span>网页远控</button>
       <button data-page="update"><span class="ico">↑</span>版本更新</button>
       <button data-page="about"><span class="ico">ⓘ</span>关于</button>
     </nav>
@@ -212,6 +213,34 @@ pre{background:#070c14;border:1px solid var(--line);border-radius:10px;padding:1
       </div>
     </section>
 
+    <!-- 网页远控 -->
+    <section class="page" id="page-webclient">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>网页远控</h2>
+          <span class="hint">浏览器直接控制电脑，无需安装客户端</span>
+        </div>
+        <p style="color:var(--dim);font-size:13px;line-height:1.9;margin-bottom:14px">
+          下面是在浏览器里运行的远程桌面客户端。首次打开需要填写 ID 服务器，填下面这组：
+        </p>
+        <pre>ID 服务器   frp-any.com:19549
+Key        DiTt+kxjc16UM7q+zTmnSfBCnsQLLCX5bX4Lo++36vM=</pre>
+        <div class="row" style="margin-top:14px">
+          <button class="act primary" onclick="openWebClient()">在浏览器打开网页远控</button>
+          <button class="act ghost" onclick="copyId('frp-any.com:19549')">复制服务器地址</button>
+          <button class="act ghost" onclick="copyId('DiTt+kxjc16UM7q+zTmnSfBCnsQLLCX5bX4Lo++36vM=')">复制 Key</button>
+        </div>
+        <div class="hint" style="margin-top:12px">
+          提示：首次加载约 3MB，会慢几秒；后续有缓存。被控端必须已装客户端并在线。
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>内嵌预览</h2><span class="hint">加载不出来时请点上面的按钮新窗口打开</span></div>
+        <iframe id="wcFrame" style="width:100%;height:640px;border:1px solid var(--line);border-radius:10px;background:#0b1220"
+          src="about:blank"></iframe>
+      </div>
+    </section>
+
     <!-- 关于 -->
     <section class="page" id="page-about">
       <div class="panel">
@@ -264,8 +293,13 @@ const TITLES = {
   overview: ['概览', '设备、用户与版本状态一览'],
   devices: ['设备', '所有已接入的远程设备'],
   users: ['用户', '注册审核与账号状态管理'],
+  webclient: ['网页远控', '在浏览器里直接控制电脑'],
   update: ['版本更新', '发布与强制更新策略'],
   about: ['关于', 'QuChen-desk 控制台'],
+}
+
+window.openWebClient = () => {
+  window.open(location.pathname.replace(/\/console.*$/, '') + '/webclient/', '_blank')
 }
 
 $('#nav').addEventListener('click', (e) => {
@@ -277,6 +311,10 @@ $('#nav').addEventListener('click', (e) => {
   $('#title').textContent = TITLES[S.page][0]
   $('#desc').textContent = TITLES[S.page][1]
   if (S.page === 'update') loadUpdate()
+  if (S.page === 'webclient') {
+    const f = $('#wcFrame')
+    if (f && f.src === 'about:blank') f.src = location.pathname.replace(/\/console.*$/, '') + '/webclient/'
+  }
 })
 
 async function load() {
