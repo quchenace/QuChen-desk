@@ -124,10 +124,30 @@ RustDesk 官方能力，与 TeamViewer / AnyDesk 的「无人值守」同形态�
 
 关闭：把密码改回空字符串。当前测试机已设 11 位密码并验证持久化。
 
+## 网页远控（浏览器直接控制，无需装客户端）
+
+```
+https://frp-any.com:19549/webclient/
+```
+
+这是 rustdesk-api 自带的 Flutter Web 客户端（14.6 MB，主程序 2.9 MB）。
+首次开会加载几秒，之后有缓存。信令走 `wss://frp-any.com:19549/ws`，由网关转发到 hbbs:21118。
+
+实测：
+
+- `/webclient/` 公网 HTTPS 200
+- `main.dart.js`（2.86 MB）经隧道 10.8 秒加载完成
+- **`wss://frp-any.com:19549/ws` 握手 101，0.1 秒** ← 信令通道确认可用
+
+使用步骤：打开页面 → 填 ID 服务器 `frp-any.com:19549` → Key `DiTt+kxjc16UM7q+zTmnSfBCnsQLLCX5bX4Lo++36vM=` → 输入被控设备 ID → 连接。
+
 ## 隧道说明
 
-当前 `frp-any.com:19549` 未激活（frp 节点返回 501），需要在 SakuraFrp 客户端里对 `QuChenUI` 隧道点一次「启动」。
-隧道激活后，外网即可访问 `http://frp-any.com:19549/_admin/`。
+隧道启用的是「自动 HTTPS」：HTTP 访问会被节点以 501 拦下并提示跳转，**必须用 HTTPS**。
+原始 TCP 二进制（RustDesk 原生客户端信令）不走这个端口，所以：
+
+- **网页远控**：走 HTTPS + WebSocket ✅ 完全可用
+- **原生客户端**：需要纯 TCP 隧道（把「自动 HTTPS」关掉）或第二条端口 ✅ 目前仅局域网可用
 
 ## 已知限制
 
