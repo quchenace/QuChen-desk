@@ -33,6 +33,10 @@ const FILES = [
   'scripts/patch-config.mjs',
   'scripts/cleanup-test-users.mjs',
   'tests/selftest.mjs',
+  'tests/deep-diag.mjs',
+  'tests/inspect-client.mjs',
+  'tests/check-state.mjs',
+  'tests/check-app.mjs',
   'tests/project-health.mjs',
   'tests/auth-flow.mjs',
   'tests/approval-flow.mjs',
@@ -61,6 +65,7 @@ for (const path of FILES) {
   ok++
 }
 console.log(`\ndone ${ok} ok / ${fail} fail -> https://github.com/${OWNER}/${REPO}`)
+
 
 
 
