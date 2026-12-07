@@ -1,4 +1,4 @@
-# QuChen watchdog: keep every service listening, restart the dead ones.
+﻿# QuChen watchdog: keep every service listening, restart the dead ones.
 # Runs every 5 minutes from a scheduled task. ASCII-only on purpose:
 # PowerShell 5.1 reads .ps1 as ANSI, and non-ASCII comments break parsing.
 $ErrorActionPreference = 'SilentlyContinue'
@@ -36,7 +36,18 @@ $specs = @(
   @{ Port = 21114; File = (Join-Path $root 'api\release\apimain.exe'); Args = @();                          Dir = (Join-Path $root 'api\release');    Name = 'admin' },
   @{ Port = 21116; File = (Join-Path $root 'server\x86_64\hbbs.exe');  Args = @('-r','192.168.0.107:21117'); Dir = (Join-Path $root 'server\x86_64'); Name = 'hbbs' },
   @{ Port = 21117; File = (Join-Path $root 'server\x86_64\hbbr.exe');  Args = @();                          Dir = (Join-Path $root 'server\x86_64'); Name = 'hbbr' },
-  @{ Port = 9991;  File = $node;                                       Args = @((Join-Path $root 'mux.mjs')); Dir = $root;                             Name = 'gateway' }
+  @{ Port = 9991;  File = $node;                                       Args = @((Join-Path $root 'mux.mjs')); Dir = $root;                             Name = 'gateway' },
+
+  # --- BilldDesk stack (primary product) ---
+  @{ Port = 3306;  File = 'D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋mariadb\bin\mysqld.exe';
+     Args = @('--datadir=D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋mariadb\data','--port=3306');
+     Dir = 'D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋mariadb'; Name = 'mariadb' },
+  @{ Port = 6379;  File = 'D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋_dl\redis\redis-server.exe';
+     Args = @('--port','6379');
+     Dir = 'D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋_dl\redis'; Name = 'redis' },
+  @{ Port = 4300;  File = $node;
+     Args = @('-r','@swc-node/register','./src/index.ts');
+     Dir = 'D:\QUCHENALL\QuChenDev\BillDesk-鏈嶅姟绔痋鍐呭\billd-desk-server-main'; Name = 'billd-server' }
 )
 
 $restarts = 0
@@ -74,3 +85,4 @@ if ($restarts -gt 0) {
 } else {
   Write-Log 'all services healthy'
 }
+
