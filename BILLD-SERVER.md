@@ -85,3 +85,40 @@ export const AXIOS_BASEURL = ... : `https://frp-any.com:19549`;
 
 服务端需要手动起一次（或用 `start-billd.ps1`），尚未注册进自愈巡检。
 待办：把 3306/6379/4300 加入 `watchdog.ps1`。
+
+## 白屏问题的根因（已修复）
+
+打包后客户端打开是白屏，bodyLen 只有 20，Vue 完全没挂载，但网络正常。
+
+两个原因叠加：
+
+1. **vite base 是绝对路径**
+   `base: outputStaticUrl()` 生成 `/dist/assets/index-xxx.js`，Electron 用 `file://` 加载时，
+   这个绝对路径被解析成 `D:\dist\assets\index-xxx.js` → 脚本 404 → 应用不执行。
+   修复：`vite.config.ts` 改为 `base: './'`。
+
+2. **file:// 下 ES module 被拦**
+   Vite 产物是 `<script type="module">`，在 file:// 协议下受 CORS 限制。
+   修复：`electron-main/index.ts` 两处 `webPreferences` 加 `webSecurity: false`。
+
+验证方式（DevTools 协议）：
+
+```bash
+# 启动时加 --remote-debugging-port=9333
+node tests/check-app.mjs     # appLen 从 0 变成 31558，hash=#/remote
+node tests/check-state.mjs   # localStorage 出现 deskUserUuid
+```
+
+修复后实测：
+
+```
+设备代码: jWHfkFXw
+临时密码: jMslAusN
+到 4300 的连接: 已建立
+数据库: desk_user 表新增 id=4 uuid=jWHfkFXw
+```
+
+## CORS 修复
+
+服务端 CORS 白名单只有 hsslive.cn 域名，Electron 的 origin 是 `null`，请求被拦。
+`app.middleware.ts` 补了放行分支，`constant.ts` 加了 `NODE_APP_CORS_ALLOW_ORIGIN=*` 开关。
