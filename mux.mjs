@@ -27,6 +27,19 @@ const ACCOUNT = { host: '127.0.0.1', port: Number(process.env.QC_ACCOUNT || 8788
 const ADMIN = { host: '127.0.0.1', port: Number(process.env.QC_ADMIN || 21114) }
 const WEB = { host: '127.0.0.1', port: Number(process.env.QC_WEB || 9990) }
 const HBBS = { host: '127.0.0.1', port: Number(process.env.QC_HBBS || 21116) }
+const BILLD = { host: '127.0.0.1', port: Number(process.env.QC_BILLD || 4300) }
+
+/** BilldDesk 服务端的全部路由前缀（来自 src/router/*.ts 的 new Router({prefix})）。 */
+const BILLD_PREFIXES = [
+  '/area', '/auth', '/bilibili', '/desk_user', '/desk_version', '/gift_record',
+  '/global_msg', '/goods', '/init', '/live', '/live_config', '/live_play',
+  '/live_record', '/live_room', '/login_record', '/order', '/other', '/qiniu_data',
+  '/qq_user', '/role', '/settings', '/signin_record', '/signin_statistics', '/srs',
+  '/tencentcloud_css', '/user', '/user_live_room', '/wallet', '/wallet_record',
+  '/wechat_user', '/ws_message',
+]
+/** Socket.IO 默认路径，网页与客户端都用它做实时信令。 */
+const BILLD_WS_PATH = '/socket.io/'
 const ROOT = process.env.QC_ROOT || 'D:/QUCHENALL/QuChenDev/RustDesk-自建'
 const UPDATE_DIR = join(ROOT, 'update')
 const PKG_DIR = join(UPDATE_DIR, 'packages')
@@ -49,6 +62,11 @@ function pickUpstream(pathname) {
   if (/^\/console(\/|$)/.test(pathname)) return { target: null, tag: 'console' }
   // 网页远控客户端（rustdesk-api 内置的 flutter web 构建）
   if (/^\/webclient(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'webclient' }
+  // BilldDesk 服务端：REST + Socket.IO（远控走这条，全部 HTTP/WS，能穿自动 HTTPS 隧道）
+  if (pathname.startsWith(BILLD_WS_PATH)) return { target: BILLD, tag: 'billd-ws' }
+  for (const p of BILLD_PREFIXES) {
+    if (pathname === p || pathname.startsWith(p + '/')) return { target: BILLD, tag: 'billd' }
+  }
   // 其余 /api/*（设备/分组/审计 + 客户端接口）归 rustdesk-api
   if (/^\/api\//.test(pathname)) return { target: ADMIN, tag: 'admin' }
   if (/^\/_admin(\/|$)/.test(pathname)) return { target: ADMIN, tag: 'admin' }
@@ -218,7 +236,12 @@ const httpServer = createServer((req, res) => {
  * 握手完成后两端裸字节互通。
  */
 function rawUpgrade(req, socket, head) {
-  const target = { host: '127.0.0.1', port: Number(process.env.QC_HBBS_WS || 21118) }
+  const url = req.url ?? '/'
+  // Socket.IO（BilldDesk 远控信令）走 4300；其余走 RustDesk hbbs 的 21118
+  const isBilld = url.startsWith(BILLD_WS_PATH)
+  const target = isBilld
+    ? { host: BILLD.host, port: BILLD.port }
+    : { host: '127.0.0.1', port: Number(process.env.QC_HBBS_WS || 21118) }
   const up = netConnect(target.port, target.host, () => {
     const headerLines = Object.entries(req.headers)
       .filter(([k, v]) => v !== undefined)
@@ -227,14 +250,16 @@ function rawUpgrade(req, socket, head) {
     up.write(raw)
     if (head && head.length) up.write(head)
     bridge(socket, up)
-    stats.byRoute.ws = (stats.byRoute.ws ?? 0) + 1
+    const key = isBilld ? 'wsBilld' : 'ws'
+    stats.byRoute[key] = (stats.byRoute[key] ?? 0) + 1
   })
   up.on('error', () => { try { socket.destroy() } catch { /* ignore */ } })
   socket.on('error', () => { try { up.destroy() } catch { /* ignore */ } })
 }
 
 httpServer.on('upgrade', (req, socket, head) => {
-  console.error('[mux] ws upgrade -> hbbs:21118', req.url)
+  const isBilld = (req.url ?? '').startsWith(BILLD_WS_PATH)
+  console.error('[mux] ws upgrade ->', isBilld ? 'billd:4300' : 'hbbs:21118', req.url)
   rawUpgrade(req, socket, head)
 })
 
